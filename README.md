@@ -28,11 +28,12 @@ chmod +x setup/setup_nodegoat.sh
 ```
 
 ### 3. Application Access
-URL: http://<YOUR_VM_IP>:4000
-Admin: admin / Admin_123
-Users: user1 / User1_123, user2 / User2_123
+* URL: http://<YOUR_VM_IP>:4000
+* Admin: admin / Admin_123
+* Users: user1 / User1_123, user2 / User2_123
 
 ## Directory Structure
+```text
 .
 ├── 🚀 setup/                 # Environment automation scripts
 ├── 🛡️ dossiers/              # The 10 audit categories (A1 to A10)
@@ -41,4 +42,5 @@ Users: user1 / User1_123, user2 / User2_123
 │   └── A10_Redirects/        # ...
 ├── 📊 report/                # Summary elements for the final PDF
 └── templates/                # Document templates for consistency
+```
 
