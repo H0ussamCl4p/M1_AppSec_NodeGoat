@@ -2,7 +2,7 @@
 
 ---
 
-## 4.1 Constats (Baseline)
+## 4.1 Constats
 > Diagnostic technique initial de l'application NodeGoat pour la catégorie A10.
 
 * **URL de l'application :** http://192.168.11.109:4000
@@ -19,7 +19,7 @@
     * **Légende :** Après désactivation de l'allowlist (`return res.redirect(req.query.url)`), reproduction de l'attaque via `curl` authentifié comme `user1`. La requête `GET /learn?url=http://evil.example.com/phish` retourne `HTTP 302` avec `Location: http://evil.example.com/phish` — le serveur légitime relaie l'utilisateur vers un domaine externe arbitraire choisi par l'attaquant. Aucune validation ni vérification de domaine n'est appliquée sur le paramètre `url`.
     * **Lien CA :** CA-A10-01.
 
-### Observations complémentaires
+### Observations
 * **Route vulnérable :** `GET /learn` dans `app/routes/index.js` — `res.redirect(req.query.url)`.
 * **Paramètre vulnérable :** `url` dans la query string, non validé.
 * **Impact :** un lien forgé `http://192.168.11.109:4000/learn?url=http://attacker.com` peut être distribué par email ; la victime authentifiée clique sur ce lien légitime en apparence et est redirigée vers un site malveillant.
@@ -54,7 +54,6 @@ La route `/learn` de NodeGoat est conçue pour diriger les utilisateurs vers des
     * **Légende :** Deux tests via `curl` authentifié. Test 1 : `/learn?url=http://evil.example.com/phish` retourne **HTTP 400** "Invalid redirect destination." — l'attaque CSRF/phishing-via-redirect est bloquée. Test 2 : `/learn?url=https://owasp.org/Top10` (préfixe présent dans l'allowlist) retourne **HTTP 302** avec `Location: https://owasp.org/Top10` — la fonctionnalité légitime est préservée pour les destinations autorisées.
     * **Lien CA :** CA-A10-03.
 
-**Pourquoi cette remédiation ? (6 à 10 lignes) :**
 La mesure primaire est l'implémentation d'une allowlist de destinations autorisées : seules les URLs explicitement listées peuvent être utilisées comme cibles de redirection, toutes les autres étant rejetées. C'est une approche "deny by default" — contraire à la liste noire (blacklist) qui ne peut jamais être exhaustive. Une alternative pour des redirections internes uniquement est de valider que l'URL est un chemin relatif (commence par `/` mais pas `//`), ce qui garantit que la destination est toujours sur le même domaine. La réponse HTTP 400 est appropriée : la requête est malformée (paramètre non autorisé), ce qui est distinct d'un 403 (accès refusé à une ressource valide). En défense en profondeur, les liens de redirection externe dans l'application devraient afficher une page d'avertissement interstitielle indiquant à l'utilisateur qu'il quitte l'application, lui permettant de vérifier l'URL de destination avant de continuer.
 
 ---
