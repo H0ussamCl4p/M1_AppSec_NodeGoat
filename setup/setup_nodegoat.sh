@@ -3,46 +3,70 @@
 # =================================================================
 # Setup script - OWASP NodeGoat for AppSec M1
 # Auteur : CHOUBIK Houssam
-# Env : Ubuntu Server 24.04
+# Env   : Ubuntu Server 24.04
+# Notes : MongoDB runs in Docker (no native install needed).
 # =================================================================
 
-set -e # Arrêt immédiat en cas d'erreur
+set -euo pipefail
 
-# 1. Updates & installation of required packages
-sudo apt update && sudo apt upgrade -y
-sudo apt install -y curl gnupg dirmngr wget git bridge-utils docker.io docker-compose
+VM_USER="${SUDO_USER:-$USER}"
+NODEGOAT_DIR="/home/${VM_USER}/NodeGoat"
 
-# 2. Config and activation of SSH service
+# 1. System updates + base packages (Docker, git, curl)
+echo "📦 Mise à jour des paquets et installation des dépendances..."
+sudo apt update
+sudo apt install -y \
+    curl wget git gnupg ca-certificates \
+    docker.io docker-compose-v2
+
+# 2. SSH service
 echo "🔑 Activation du service SSH..."
 sudo systemctl enable --now ssh
 
-# 3. Installation of libssl1.1 (for MongoDB 4.4 in Ubuntu 24.04)
-if ! dpkg -l | grep -q libssl1.1; then
-    wget http://archive.ubuntu.com/ubuntu/pool/main/o/openssl/libssl1.1_1.1.1f-1ubuntu2_amd64.deb
-    sudo dpkg -i libssl1.1_1.1.1f-1ubuntu2_amd64.deb
-    rm libssl1.1_1.1.1f-1ubuntu2_amd64.deb
-fi
+# 3. Add the user to the docker group
+echo "🐳 Configuration de Docker pour l'utilisateur ${VM_USER}..."
+sudo systemctl enable --now docker
+sudo usermod -aG docker "${VM_USER}"
 
-# 4. Config and activation of MongoDB 4.4 repository
-sudo mkdir -p /etc/apt/keyrings
-curl -fsSL https://www.mongodb.org/static/pgp/server-4.4.asc | sudo gpg --dearmor --yes -o /etc/apt/keyrings/mongodb-4.4.gpg
-echo "deb [ arch=amd64,arm64 signed-by=/etc/apt/keyrings/mongodb-4.4.gpg ] https://repo.mongodb.org/apt/ubuntu focal/mongodb-org/4.4 multiverse" | sudo tee /etc/apt/sources.list.d/mongodb-org-4.4.list
-
-# 5. Installation of Node.js
-curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
-sudo apt install -y nodejs
-
-# 6. NodeGoat Cloning and container setup
-if [ ! -d "$HOME/NodeGoat" ]; then
+# 4. Clone NodeGoat
+if [ ! -d "${NODEGOAT_DIR}" ]; then
     echo "📥 Clonage du projet OWASP NodeGoat..."
-    git clone https://github.com/OWASP/NodeGoat.git "$HOME/NodeGoat"
+    sudo -u "${VM_USER}" git clone https://github.com/OWASP/NodeGoat.git "${NODEGOAT_DIR}"
+else
+    echo "✅ Dépôt NodeGoat déjà cloné dans ${NODEGOAT_DIR}"
 fi
-cd "$HOME/NodeGoat"
-sudo docker-compose up -d
 
-# 7. Verification of the application status
+# 5. Build & start the containers
+echo "🚀 Démarrage des conteneurs (web + mongo)..."
+cd "${NODEGOAT_DIR}"
+sudo -u "${VM_USER}" sg docker -c "docker compose up -d --build"
+
+# 6. Make containers auto-restart on reboot
+echo "🔁 Activation du restart automatique des conteneurs..."
+sudo -u "${VM_USER}" sg docker -c "docker update --restart unless-stopped nodegoat_web_1 nodegoat_mongo_1" \
+    || echo "⚠️  Restart policy non appliquée (les conteneurs viennent peut-être d'être créés sous d'autres noms — voir docker ps)."
+
+# 7. Wait for the app to actually be reachable before exiting
+echo "⏳ Attente du démarrage de l'application sur le port 4000..."
+for i in $(seq 1 30); do
+    if curl -s -o /dev/null -w "%{http_code}" "http://localhost:4000/" | grep -qE '^(200|302)$'; then
+        echo "✅ Application répond sur le port 4000"
+        break
+    fi
+    sleep 2
+    [ "$i" -eq 30 ] && echo "⚠️  Timeout : l'app ne répond pas encore. Lancez 'docker logs nodegoat_web_1' pour diagnostiquer."
+done
+
+# 8. Done
+VM_IP="$(hostname -I | awk '{print $1}')"
+echo ""
 echo "--------------------------------------------------------"
-echo "Setup completed successfully !"
-echo "Categories to audit : A1 to A10."
-echo "App URL : http://$(hostname -I | awk '{print $1}'):4000"
-echo "Project Folder : $HOME/NodeGoat"
+echo "✅ Setup terminé."
+echo "Catégories à auditer : A1 à A10."
+echo "URL de l'application : http://${VM_IP}:4000"
+echo "Dossier projet       : ${NODEGOAT_DIR}"
+echo ""
+echo "⚠️  Si vous venez d'être ajouté au groupe 'docker', déconnectez-vous"
+echo "    et reconnectez-vous (ou redémarrez la VM) pour que 'docker ps' fonctionne"
+echo "    sans sudo dans votre shell."
+echo "--------------------------------------------------------"
