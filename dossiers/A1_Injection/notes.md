@@ -2,7 +2,7 @@
 
 ---
 
-## 4.1 Constats (Baseline)
+## 4.1 Constats
 > Cette section pose le diagnostic technique initial de l'application NodeGoat pour la catégorie A1.
 
 ### Étape 1 — Accès au tutoriel NodeGoat
@@ -20,15 +20,14 @@
     * **Légende :** Extrait du fichier `app/data/allocations-dao.js` : la requête MongoDB utilise `$where` avec interpolation directe du paramètre `threshold` non validé : `{$where: "this.stocks > '${threshold}'"}`. Un payload comme `0';return true;'` contourne le filtre et retourne toutes les allocations de la base. Le fichier `app/data/user-dao.js` présente en complément un stockage des mots de passe en clair (`password: password`) et une comparaison directe (`fromDB === fromUser`) sans hachage.
     * **Lien CA :** CA-A1-01.
 
-### Observations complémentaires
+### Observations
 * **Point d'entrée testé :** Paramètre `threshold` (query string) sur la route `/allocations/:userId`.
 * **Paramètre vulnérable :** `threshold` injecté directement dans le filtre `$where` de MongoDB.
 * **Résultat observable :** Avec `threshold=0';return true;'` — toutes les allocations sont retournées, tous utilisateurs confondus.
 
 ---
 
-## 4.2 Analyse du Risque (Gouvernance)
-
+## 4.2 Analyse du Risque
 * **Actif(s) impacté(s) :** Base de données MongoDB (collection `allocations`), données financières de tous les utilisateurs.
 * **Menace / Acteur :** Utilisateur authentifié malveillant manipulant les paramètres de l'URL d'allocation.
 * **Impact CIA :**
@@ -38,7 +37,6 @@
 * **Priorité :** P1 (Critique)
 * **Mapping OWASP Top 10:2025 :** A03:2025 – Injection
 
-**Analyse rédigée :**
 L'application NodeGoat utilise l'opérateur MongoDB `$where` pour filtrer les allocations selon un seuil (`threshold`) fourni par l'utilisateur. Cet opérateur évalue une expression JavaScript côté serveur MongoDB, et la valeur de `threshold` est interpolée directement dans la chaîne sans validation ni échappement : `{$where: "this.userId == ${parsedUserId} && this.stocks > '${threshold}'"}`. Un attaquant peut injecter du JavaScript arbitraire dans ce paramètre — par exemple `0';return true;'` — pour court-circuiter la condition et retourner toutes les allocations de la base indépendamment de l'utilisateur connecté. En parallèle, les mots de passe sont stockés en texte clair dans la collection `users` (champ `password: password` dans `addUser`) et comparés directement (`fromDB === fromUser`), exposant tous les comptes en cas de compromission de la base.
 
 ---
@@ -55,7 +53,6 @@ L'application NodeGoat utilise l'opérateur MongoDB `$where` pour filtrer les al
     * **Légende :** Test de non-régression : la tentative d'injection `threshold=0';return true;'` retourne désormais une erreur de validation (threshold invalide) ou est traitée comme un entier NaN rejeté. Seul un entier entre 0 et 99 produit un résultat valide. La requête MongoDB n'utilise plus d'opérateur `$where`.
     * **Lien CA :** CA-A1-03.
 
-**Pourquoi cette remédiation ? (6 à 10 lignes) :**
 La suppression de l'opérateur `$where` est la mesure primaire indispensable : cet opérateur évalue du JavaScript côté serveur MongoDB, ce qui constitue une surface d'attaque fondamentalement dangereuse pour toute entrée utilisateur. Le remplacement par un filtre MongoDB structuré (`{$gt: parsedThreshold}`) utilise un opérateur de comparaison natif qui n'évalue aucun code JavaScript. L'ajout de `parseInt(threshold, 10)` avec validation de plage (`0 <= x <= 99`) garantit que seule une valeur numérique valide est acceptée — toute chaîne malveillante est rejetée avant d'atteindre la base de données. Cette correction applique le principe OWASP de "safe API" pour les bases de données NoSQL : utiliser des opérateurs structurés plutôt que des chaînes d'évaluation dynamique. En défense en profondeur, les utilisateurs MongoDB devraient avoir des permissions minimales (lecture seule sur les collections nécessaires) et le profiling JavaScript de MongoDB devrait être désactivé en production.
 
 ---
