@@ -2,7 +2,7 @@
 
 ---
 
-## 4.1 Constats (Baseline)
+## 4.1 Constats
 > Diagnostic technique initial de l'application NodeGoat pour la catégorie A9.
 
 * **URL de l'application :** http://192.168.11.109:4000
@@ -19,14 +19,14 @@
     * **Légende :** Sortie de `npm audit` sur le code applicatif de NodeGoat avant remédiation. Périmètre complet (incluant les dépendances de développement) : **707 vulnérabilités** dont **80 critiques**, **386 hautes**, **191 modérées** et **50 basses**, sur 1481 paquets scannés. Périmètre runtime uniquement (`npm audit --production`) : **158 vulnérabilités** dont **27 critiques**, **90 hautes**, **27 modérées** et **14 basses**, sur 463 paquets. Les paquets vulnérables incluent `marked`, `body-parser`, `express` historiques et la chaîne `grunt-contrib-nodeunit > nodeunit > tap > nyc > babel-traverse` (RCE critique non patchée en chaîne dev).
     * **Lien CA :** CA-A9-01.
 
-### Observations complémentaires
+### Observations
 * **Commandes :** `npm audit` (périmètre complet) et `npm audit --production` (runtime uniquement).
 * **Décomposition :** 197 vulnérabilités corrigeables automatiquement, 105 nécessitent une montée de version majeure (risque de rupture), 405 nécessitent une revue manuelle.
 * **Packages concernés :** `marked` (XSS / DoS), `body-parser` (prototype pollution), chaîne `babel-traverse` (RCE), `express` ancien (CVEs HTTP request smuggling).
 
 ---
 
-## 4.2 Analyse du Risque (Gouvernance)
+## 4.2 Analyse du Risque
 
 * **Actif(s) impacté(s) :** Ensemble de l'application (toutes les routes et fonctionnalités utilisant les dépendances vulnérables), serveur Node.js.
 * **Menace / Acteur :** Attaquant exploitant des CVEs publiques contre des versions de bibliothèques connues et non mises à jour.
@@ -37,7 +37,6 @@
 * **Priorité :** P1 pour les CVE critiques, P2 pour les hautes
 * **Mapping OWASP Top 10:2025 :** A06:2025 – Vulnerable and Outdated Components
 
-**Analyse rédigée :**
 L'application NodeGoat utilise des versions figées de dépendances npm qui accumulent des vulnérabilités connues (CVEs) depuis leur version de publication. Ces vulnérabilités sont publiquement documentées sur la NVD (National Vulnerability Database) et exploitables par n'importe quel attaquant connaissant la version du composant (révélée par l'en-tête `X-Powered-By` ou par énumération). L'absence de processus de mise à jour des dépendances (pas de `npm audit` en CI/CD, pas de Dependabot) signifie que ces vulnérabilités s'accumulent sans être traitées. La commande `npm audit` révèle des vulnérabilités de prototype pollution, d'injection et de déni de service dans les composants utilisés. Le risque est amplifié par le fait que ces bibliothèques sont au cœur du traitement des requêtes HTTP, maximisant la surface d'exposition.
 
 ---
@@ -53,8 +52,7 @@ L'application NodeGoat utilise des versions figées de dépendances npm qui accu
     ![Capture C9.4 - npm audit après correction](screenshots/C9.4_apres_correctif.png)
     * **Légende :** Décompte `npm audit` après mise à jour de `marked`. Périmètre complet : **696 vulnérabilités** (vs 707 avant — soit 11 corrigées, dont 5 hautes et 6 modérées). Périmètre runtime (`--production`) : **152 vulnérabilités** (vs 158 — soit 6 corrigées : 3 hautes et 3 modérées sur le périmètre qui compte en production). L'application reste fonctionnelle après mise à jour (HTTP 200 sur `/login` confirmé). Le reliquat de vulnérabilités résiduelles est principalement situé dans la chaîne de dépendances de dev (grunt, nyc, babel-traverse) sans impact runtime, et nécessite des montées majeures pour être éliminé.
     * **Lien CA :** CA-A9-03.
-
-**Pourquoi cette remédiation ? (6 à 10 lignes) :**
+      
 La mise à jour ciblée d'un paquet à fort impact (`marked` dans ce cas) est la mesure primaire car elle élimine des CVEs précises sans risquer de casser l'application : seul le paquet ayant un correctif compatible est mis à jour, vs un `npm audit fix --force` qui ferait des montées majeures massives. Cette approche s'aligne sur le principe "do no harm" : un audit qui casse l'application en production est pire qu'un audit qui laisse certaines vulnérabilités en dérogation documentée. Le fichier `package-lock.json` doit être commité pour garantir la reproductibilité des versions installées (l'environnement de prod doit refléter exactement ce qui a été audité). Le filtre `--production` permet de prioriser les vulnérabilités à risque réel (paquets runtime) vs celles présentes uniquement en environnement de développement. En défense en profondeur, il est recommandé d'intégrer `npm audit --production` dans la pipeline CI/CD (blocage du déploiement si des vulnérabilités critiques sont détectées), de configurer Dependabot ou Renovate pour des PR automatiques de mise à jour, et d'établir une politique de dérogation documentée pour les vulnérabilités sans correctif disponible (risque accepté, mitigé par d'autres contrôles, ou planifié pour la prochaine montée majeure).
 
 ---
