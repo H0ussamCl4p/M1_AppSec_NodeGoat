@@ -4,7 +4,7 @@
 
 **M1 AppSec** · by **Houssam CHOUBIK**
 
-![Status](https://img.shields.io/badge/status-submitted-success) ![Pages](https://img.shields.io/badge/report-29%20pages-blue) ![OWASP](https://img.shields.io/badge/OWASP%20Top%2010-2025-orange) ![Stack](https://img.shields.io/badge/stack-Node.js%20%7C%20MongoDB%20%7C%20Docker-informational)
+![OWASP](https://img.shields.io/badge/OWASP%20Top%2010-2025-orange) ![Stack](https://img.shields.io/badge/stack-Node.js%20%7C%20MongoDB%20%7C%20Docker-informational)
 
 </div>
 
@@ -92,4 +92,4 @@ Each `dossiers/A*/notes.md` follows the same 4-section structure used in the fin
 
 ## 👤 Author
 
-**Houssam CHOUBIK** — M1 AppSec, année universitaire 2025–2026
+**Houssam CHOUBIK** — M1 AppSec, 2025–2026
