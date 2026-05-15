@@ -2,7 +2,7 @@
 
 ---
 
-## 4.1 Constats (Baseline)
+## 4.1 Constats
 > Diagnostic technique initial de l'application NodeGoat pour la catégorie A4.
 
 * **URL de l'application :** http://192.168.11.109:4000
@@ -24,14 +24,14 @@
     * **Légende :** Même session `user1`, URL `/allocations/1` (id de admin) : la route retourne les allocations de l'administrateur. L'énumération séquentielle des `_id` MongoDB (1, 2, 3) rend l'exploitation triviale — aucun jeton d'accès ni vérification de rôle n'est appliqué.
     * **Lien CA :** CA-A4-01.
 
-### Observations complémentaires
+### Observations
 * **Paramètre vulnérable :** `userId` dans l'URL `/allocations/:userId`.
 * **Absence de contrôle :** la route ne compare pas `req.params.userId` avec `req.session.userId`.
 * **Résultat observable :** modification manuelle de l'ID dans l'URL affiche les données d'un autre utilisateur (200 OK).
 
 ---
 
-## 4.2 Analyse du Risque (Gouvernance)
+## 4.2 Analyse du Risque
 
 * **Actif(s) impacté(s) :** Données financières d'allocation de tous les utilisateurs, données de profil.
 * **Menace / Acteur :** Utilisateur authentifié malveillant énumérant les IDs d'autres utilisateurs.
@@ -42,7 +42,6 @@
 * **Priorité :** P1 (Critique)
 * **Mapping OWASP Top 10:2025 :** A01:2025 – Broken Access Control
 
-**Analyse rédigée :**
 La route `/allocations/:userId` de NodeGoat utilise l'identifiant de l'objet cible directement depuis l'URL (`req.params.userId`) sans vérifier que cet identifiant appartient à l'utilisateur authentifié (`req.session.userId`). Ce type de vulnérabilité, classé IDOR (Insecure Direct Object Reference), permet à tout utilisateur authentifié d'accéder aux ressources de n'importe quel autre utilisateur en devinant ou en énumérant les identifiants (les ObjectIDs MongoDB sont séquentiels ou prévisibles dans certaines configurations). Le contrôle d'accès est inexistant côté serveur : la seule protection implicite est que l'ID n'est pas affiché sur l'interface, mais cette sécurité par l'obscurité est triviale à contourner. Selon le principe OWASP "deny by default", toute ressource non publique doit exiger une vérification d'appartenance côté serveur.
 
 ---
@@ -64,7 +63,6 @@ La route `/allocations/:userId` de NodeGoat utilise l'identifiant de l'objet cib
     * **Légende :** Même session `user1`, URL `/allocations/3` : la route retourne HTTP 403 Forbidden avant toute requête en base. Le contrôle "deny-by-default" en début de handler bloque l'IDOR.
     * **Lien CA :** CA-A4-03.
 
-**Pourquoi cette remédiation ? (6 à 10 lignes) :**
 La mesure primaire est l'utilisation de `req.session.userId` comme référence d'autorisation côté serveur : la session est contrôlée par le serveur et ne peut pas être manipulée par le client, contrairement aux paramètres d'URL. Le vérification explicite `req.params.userId !== req.session.userId` implémente le principe "deny-by-default" : tout accès à une ressource appartenant à un autre utilisateur est rejeté avec un code HTTP 403, indépendamment de la présence ou non du paramètre dans l'URL. Cette approche s'applique à toutes les routes sensibles (allocations, profil, transactions) et doit être systématisée via un middleware d'autorisation réutilisable. En défense en profondeur, les identifiants internes (MongoDB ObjectIDs) ne doivent pas être exposés directement dans les URLs ; des identifiants opaques ou des tokens d'accès par ressource sont préférables.
 
 ---
