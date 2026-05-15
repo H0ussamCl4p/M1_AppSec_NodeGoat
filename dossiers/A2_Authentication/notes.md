@@ -2,7 +2,7 @@
 
 ---
 
-## 4.1 Constats (Baseline)
+## 4.1 Constats
 > Diagnostic technique initial de l'application NodeGoat pour la catégorie A2.
 
 * **URL de l'application :** http://192.168.11.109:4000
@@ -24,14 +24,14 @@
     * **Légende :** Console DevTools : `document.cookie` retourne la valeur du cookie `sessionId` en clair, démontrant qu'un script malveillant (XSS) peut récupérer l'identifiant de session et l'exfiltrer vers un attaquant.
     * **Lien CA :** CA-A2-01.
 
-### Observations complémentaires
+### Observations
 * **Cookie `connect.sid` :** absent de `HttpOnly`, `Secure`, `SameSite` dans la configuration initiale.
 * **Fichier source :** `server.js` — `app.use(session({ secret: "keyboard cat", ... }))` sans options de sécurité.
 * **Absence de rotation :** l'ID de session n'est pas régénéré après authentification réussie (`req.session.regenerate()` absent).
 
 ---
 
-## 4.2 Analyse du Risque (Gouvernance)
+## 4.2 Analyse du Risque
 
 * **Actif(s) impacté(s) :** Sessions utilisateurs actives, comptes financiers (données d'allocation), cookies de session.
 * **Menace / Acteur :** Attaquant externe exploitant un XSS pour voler le cookie ; attaquant réseau en position MITM sur HTTP ; attaquant effectuant une fixation de session.
@@ -42,7 +42,6 @@
 * **Priorité :** P1 (Critique)
 * **Mapping OWASP Top 10:2025 :** A07:2025 – Identification and Authentication Failures
 
-**Analyse rédigée :**
 L'application NodeGoat configure `express-session` avec des paramètres par défaut insuffisants : le cookie `connect.sid` ne porte ni le flag `HttpOnly` (exposant la valeur via `document.cookie` en cas de XSS), ni le flag `Secure` (permettant l'interception sur HTTP), ni l'attribut `SameSite` (facilitant les attaques CSRF). L'absence de régénération de l'identifiant de session après authentification (`req.session.regenerate()`) rend l'application vulnérable à la fixation de session : un attaquant peut pré-positionner un identifiant de session connu, attendre que la victime s'authentifie, puis utiliser ce même identifiant. Enfin, le secret de session `"keyboard cat"` (valeur d'exemple) présente un risque de compromission par dictionnaire. Ces failles combinées permettent une prise de contrôle de compte sans connaître le mot de passe.
 
 ---
@@ -64,7 +63,6 @@ L'application NodeGoat configure `express-session` avec des paramètres par déf
     * **Légende :** Console DevTools après correction : `document.cookie` retourne une chaîne vide. Le cookie `sessionId` est désormais inaccessible depuis JavaScript grâce au flag `HttpOnly`, neutralisant le vecteur de vol de session par XSS.
     * **Lien CA :** CA-A2-03.
 
-**Pourquoi cette remédiation ? (6 à 10 lignes) :**
 Le flag `HttpOnly` est la mesure primaire contre le vol de session via XSS : il empêche JavaScript d'accéder à la valeur du cookie, rendant un XSS inutilisable pour le vol de session. Le flag `SameSite: Strict` coupe le vecteur CSRF en empêchant le navigateur d'envoyer le cookie sur des requêtes cross-site. Le flag `Secure` (activé en production avec HTTPS) protège contre l'interception réseau. La régénération de session (`req.session.regenerate()`) post-login détruit l'identifiant pré-login et en génère un nouveau, neutralisant les attaques de fixation de session. L'ajout d'un `maxAge` impose un timeout d'inactivité, limitant la fenêtre d'exploitation d'un cookie volé. En défense en profondeur, le secret de session doit être une valeur aléatoire forte stockée dans une variable d'environnement (non commitée).
 
 ---
