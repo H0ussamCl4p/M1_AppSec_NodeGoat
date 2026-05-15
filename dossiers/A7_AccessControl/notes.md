@@ -2,7 +2,7 @@
 
 ---
 
-## 4.1 Constats (Baseline)
+## 4.1 Constats
 > Diagnostic technique initial de l'application NodeGoat pour la catégorie A7.
 
 * **URL de l'application :** http://192.168.11.109:4000
@@ -19,14 +19,14 @@
     * **Légende :** Après suppression du middleware `isAdmin` sur les routes `/benefits` (laissant uniquement `isLoggedIn`), connecté en tant que `user1` (compte standard, non admin), l'URL `http://192.168.11.109:4000/benefits` retourne HTTP 200 et affiche la table d'administration des bénéfices avec les dates de démarrage de chaque employé. Un utilisateur standard peut donc consulter et modifier des données réservées à l'administration.
     * **Lien CA :** CA-A7-01.
 
-### Observations complémentaires
+### Observations
 * **Route vulnérable :** `GET /benefits` et `POST /benefits` dans `app/routes/index.js`.
 * **Middleware manquant :** `isAdmin` absent — uniquement `isLoggedIn` (authentification sans autorisation par rôle).
 * **Le middleware `isAdmin` existe** dans `session.js` mais n'est pas appliqué sur les routes bénéfices.
 
 ---
 
-## 4.2 Analyse du Risque (Gouvernance)
+## 4.2 Analyse du Risque
 
 * **Actif(s) impacté(s) :** Données de bénéfices de tous les utilisateurs, fonctionnalités d'administration réservées.
 * **Menace / Acteur :** Utilisateur authentifié standard cherchant à accéder ou modifier des données réservées à l'administrateur.
@@ -37,7 +37,6 @@
 * **Priorité :** P1 (Critique)
 * **Mapping OWASP Top 10:2025 :** A01:2025 – Broken Access Control
 
-**Analyse rédigée :**
 NodeGoat définit deux middlewares de contrôle d'accès dans `session.js` : `isLoggedIn` (vérifie que `req.session.userId` existe) et `isAdmin` (vérifie que l'utilisateur possède le flag `isAdmin` en base). Cependant, les routes `/benefits` utilisent uniquement `isLoggedIn`, laissant `isAdmin` inutilisé pour ces routes. Tout utilisateur authentifié peut ainsi accéder à la page de bénéfices et la modifier, alors que cette fonctionnalité est explicitement présentée comme réservée à l'administrateur dans le tutoriel. Ce défaut de contrôle d'accès au niveau fonctionnel (MFLAC) est distinct de l'IDOR (A4) : il ne s'agit pas d'accéder à un objet spécifique d'un autre utilisateur, mais d'accéder à des fonctions entières réservées à un rôle supérieur. Le commentaire dans le code source (`/* Fix for A7 */`) confirme explicitement que le correctif est connu mais non appliqué dans la version vulnérable.
 
 ---
@@ -59,7 +58,6 @@ NodeGoat définit deux middlewares de contrôle d'accès dans `session.js` : `is
     * **Légende :** Connecté en tant que `admin` (flag `isAdmin: true` en base), la même URL `/benefits` retourne HTTP 200 et affiche la table de gestion des bénéfices. La fonctionnalité légitime est préservée pour les rôles autorisés, validant le caractère sélectif du contrôle d'accès.
     * **Lien CA :** CA-A7-03.
 
-**Pourquoi cette remédiation ? (6 à 10 lignes) :**
 L'ajout du middleware `isAdmin` sur les routes `/benefits` applique le principe de moindre privilège : l'accès à une fonctionnalité est accordé uniquement aux utilisateurs dont le rôle le justifie, et rejeté pour tous les autres. Le middleware effectue une vérification en base de données (via `getUserById`) pour s'assurer que le flag `isAdmin` n'est pas manipulable côté client. La chaîne de middlewares `isLoggedIn, isAdmin` s'applique dans l'ordre : authentification d'abord, puis autorisation — conforme au modèle AAA (Authentication, Authorization, Accounting). Cette approche déclarative dans la définition des routes rend la politique d'accès lisible et auditable directement dans `index.js`. En défense en profondeur, un système RBAC centralisé (ex. via un middleware unique avec une map route → rôle requis) serait préférable pour éviter les oublis d'application sur de nouvelles routes.
 
 ---
