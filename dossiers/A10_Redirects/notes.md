@@ -26,7 +26,7 @@
 
 ---
 
-## 4.2 Analyse du Risque (Gouvernance)
+## 4.2 Analyse du Risques
 
 * **Actif(s) impacté(s) :** Réputation de l'application (utilisée comme relai de redirection vers des sites malveillants), sessions et credentials des utilisateurs victimes de phishing.
 * **Menace / Acteur :** Attaquant externe distribuant des liens forgés exploitant le domaine légitime de l'application pour contourner les filtres anti-phishing.
@@ -37,7 +37,6 @@
 * **Priorité :** P2 (Moyen — nécessite ingénierie sociale mais exploite la confiance dans le domaine légitime)
 * **Mapping OWASP Top 10:2025 :** A01:2025 – Broken Access Control (les redirections non validées y sont intégrées en 2025)
 
-**Analyse rédigée :**
 La route `/learn` de NodeGoat est conçue pour diriger les utilisateurs vers des ressources d'apprentissage externes. Elle implémente la redirection en lisant directement `req.query.url` sans valider que la destination est autorisée : `return res.redirect(req.query.url)`. Un attaquant peut forger un lien comme `http://192.168.11.109:4000/learn?url=http://attacker.com/fake-nodegoat` et le distribuer par email à des utilisateurs de l'application. La victime voit un URL commençant par le domaine légitime de l'application (192.168.11.109:4000), ce qui rend le lien plus crédible qu'un lien direct vers le site malveillant. Après le clic, le serveur légitime effectue la redirection transparente vers le domaine malveillant. L'attaquant peut ainsi héberger une copie de NodeGoat et capturer les credentials des victimes. Cette technique est utilisée pour contourner les filtres d'URL dans les clients email et les outils de sécurité.
 
 ---
