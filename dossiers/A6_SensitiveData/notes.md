@@ -2,7 +2,7 @@
 
 ---
 
-## 4.1 Constats (Baseline)
+## 4.1 Constats
 > Diagnostic technique initial de l'application NodeGoat pour la catégorie A6.
 
 * **URL de l'application :** http://192.168.11.109:4000
@@ -19,14 +19,14 @@
     * **Légende :** Après désactivation du hachage dans `app/data/user-dao.js` (substitution de `password: bcrypt.hashSync(password, ...)` par `password: password`) et inscription d'un utilisateur de test `vulnuser` via le formulaire `/signup`, la requête `db.users.find({userName:"vulnuser"})` retourne le mot de passe `"Plaintext_123"` en texte clair, lisible par tout acteur ayant accès à la base. Toute compromission de la base — sauvegarde divulguée, port MongoDB 27017 exposé, injection NoSQL — expose immédiatement les credentials.
     * **Lien CA :** CA-A6-01.
 
-### Observations complémentaires
+### Observations
 * **Fichier source :** `app/data/user-dao.js` — champ `password` stocké en texte clair.
 * **Vecteur d'exploitation :** Compromission de la base MongoDB (port 27017 sans authentification par défaut en dev), injection NoSQL, ou sauvegarde de base divulguée.
 * **Données exposées :** mots de passe de tous les utilisateurs, potentiellement réutilisés sur d'autres services.
 
 ---
 
-## 4.2 Analyse du Risque (Gouvernance)
+## 4.2 Analyse du Risque
 
 * **Actif(s) impacté(s) :** Comptes utilisateurs (mots de passe), données financières associées, comptes externes si les mots de passe sont réutilisés.
 * **Menace / Acteur :** Attaquant ayant compromis la base de données (SQLi, accès direct MongoDB non authentifié), administrateur malveillant, accès non autorisé à des sauvegardes.
@@ -37,7 +37,6 @@
 * **Priorité :** P1 (Critique)
 * **Mapping OWASP Top 10:2025 :** A02:2025 – Cryptographic Failures
 
-**Analyse rédigée :**
 NodeGoat stocke les mots de passe utilisateurs en texte clair dans la collection MongoDB `users`. Cette pratique constitue une violation fondamentale des bonnes pratiques de sécurité : en cas de compromission de la base (via injection NoSQL, accès direct au port MongoDB 27017, ou fuite de sauvegarde), tous les mots de passe sont immédiatement exploitables sans aucune phase de craquage. De plus, les utilisateurs réutilisant leurs mots de passe sur d'autres services (email, banque) voient ces comptes également compromis. Les mots de passe doivent être transformés par une fonction de hachage à sens unique, adaptée aux mots de passe, avec sel aléatoire par utilisateur. `bcrypt` est la référence pour Node.js : son facteur de coût (work factor) augmente le temps de calcul par tentative de brute-force, rendant le craquage massif prohibitif même avec une base compromise.
 
 ---
@@ -54,7 +53,6 @@ NodeGoat stocke les mots de passe utilisateurs en texte clair dans la collection
     * **Légende :** Sortie `db.users.find({userName:{$in:["vulnuser","fixeduser"]}})` dans le shell MongoDB après inscription d'un nouveau test user `fixeduser`. Les deux comptes affichent désormais un champ `password` au format `$2a$10$...` (60 caractères opaques) : le préfixe `$2a$` identifie l'algorithme bcrypt, `10` le cost factor (≈100 ms de calcul par tentative), et la chaîne suivante contient sel et hash. L'authentification avec le mot de passe d'origine fonctionne normalement via `bcrypt.compareSync`.
     * **Lien CA :** CA-A6-03.
 
-**Pourquoi cette remédiation ? (6 à 10 lignes) :**
 `bcrypt` est la mesure primaire recommandée pour le stockage des mots de passe car il intègre nativement un sel aléatoire par hash (évitant les attaques par rainbow table) et un facteur de coût configurable qui rend le brute-force exponentiellement plus coûteux en temps et en ressources CPU. Un cost factor de 10 représente environ 100 ms de calcul par hash, négligeable pour un login légitime mais prohibitif pour un attaquant devant tester des millions de combinaisons. La fonction `bcrypt.compareSync()` compare de manière sécurisée en temps constant, prévenant les timing attacks qui pourraient autrement révéler la longueur correcte du mot de passe. En défense en profondeur, la connexion MongoDB doit être authentifiée (utilisateur/mot de passe MongoDB activés avec `--auth`) et le port 27017 ne doit pas être exposé sur les interfaces réseau publiques. Les connexions à la base doivent utiliser TLS en production, et la politique de mots de passe applicative (cf. A2) doit imposer une complexité minimale pour limiter l'efficacité d'une attaque par dictionnaire même contre des hashes.
 
 ---
